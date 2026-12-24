@@ -4,3 +4,5 @@ __pycache__/
 *.npz
 *.keras
 *.h5
+
+segmentation/submission_*.csv

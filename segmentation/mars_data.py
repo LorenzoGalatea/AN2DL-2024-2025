@@ -1,4 +1,4 @@
-"""Shared data loading and Kaggle export for the two recovered U-Nets."""
+"""Shared data loading and Kaggle export for Mars terrain segmentation."""
 
 import csv
 from pathlib import Path
@@ -29,25 +29,16 @@ def normalize(images):
     return images.astype("float32") / 255.0
 
 
-def load_data(path, variant):
+def load_data(path):
     """Read the original course NPZ or an already cleaned image/mask pair."""
-    if variant not in ("focal", "dilated"):
-        raise ValueError("Unknown U-Net variant")
     with np.load(path, allow_pickle=False) as data:
         if "training_set" in data:
             pairs = data["training_set"]
             if pairs.shape != (2615, 2, 64, 128):
                 raise ValueError("Expected the original course order and shape")
             images, masks = pairs[:, 0], pairs[:, 1]
-            if variant == "focal":
-                # Copiato matched the repeated outlier mask at position 79.
-                keep = np.any(masks != masks[79], axis=(1, 2))
-                if keep.sum() != 2505:
-                    raise ValueError("Unexpected outlier count. Check dataset order.")
-                images, masks = images[keep], masks[keep]
-            else:
-                images = np.delete(images, EXCLUDED, axis=0)
-                masks = np.delete(masks, EXCLUDED, axis=0)
+            images = np.delete(images, EXCLUDED, axis=0)
+            masks = np.delete(masks, EXCLUDED, axis=0)
         else:
             images, masks = data["images"], data["masks"]
     if masks.ndim == 4 and masks.shape[-1] == 1:

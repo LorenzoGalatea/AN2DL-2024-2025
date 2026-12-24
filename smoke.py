@@ -2,11 +2,11 @@
 
 import argparse
 import csv
+import os
 import shutil
 import sys
-import os
-from pathlib import Path
 import tempfile
+from pathlib import Path
 
 import nbformat
 import numpy as np
@@ -29,11 +29,10 @@ def write_inputs(task):
         )
 
 
-def run(task, variant):
+def run(task):
     directory = Path(__file__).resolve().parent / task
     sys.path.insert(0, str(directory))
-    filename = "058" if task == "segmentation" and variant == "dilated" else task
-    notebook = nbformat.read(directory / f"{filename}.ipynb", as_version=4)
+    notebook = nbformat.read(directory / f"{task}.ipynb", as_version=4)
     nbformat.validate(notebook)
     namespace = {"__name__": "__main__"}
     for index, cell in enumerate(notebook.cells):
@@ -64,20 +63,18 @@ def run(task, variant):
         wrapper = Model()
         np.testing.assert_array_equal(wrapper.predict(namespace["X_test"][:2]), predicted[:2])
     else:
-        expected = 2145829 if variant == "focal" else 2551637
-        assert namespace["saved"].count_params() == expected
-        with open(f"submission_{variant}.csv", newline="") as stream:
+        assert namespace["saved"].count_params() == 2551637
+        with open("submission_dilated.csv", newline="") as stream:
             rows = list(csv.reader(stream))
         assert rows[0] == ["id", *map(str, range(8192))]
         assert [row[0] for row in rows[1:]] == ["0", "1", "2"]
         assert all(len(row) == 8193 and set(row[1:]) <= set("01234") for row in rows[1:])
-    print("PASS", filename, predicted.shape)
+    print("PASS", task, predicted.shape)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", choices=["classification", "segmentation"])
-    parser.add_argument("--variant", choices=["focal", "dilated"], default="focal")
     args = parser.parse_args()
     os.environ.setdefault("TF_NUM_INTRAOP_THREADS", "3")
     os.environ.setdefault("TF_NUM_INTEROP_THREADS", "1")
@@ -87,6 +84,6 @@ if __name__ == "__main__":
         try:
             os.chdir(workdir)
             write_inputs(args.task)
-            run(args.task, args.variant)
+            run(args.task)
         finally:
             os.chdir(cwd)
